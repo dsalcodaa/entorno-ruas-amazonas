@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como é a rua: entorno dos domicílios no Amazonas</title>
+<meta name="description" content="Calçada, rampa, árvores, iluminação e mais seis itens do Censo 2022, por bairro, setor e rua do Amazonas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --placa:#17408b; --tinta:#1c2530; --suave:#566271; --linha:#d9dee5; --chao:#eef1f4; --ruim:#c2410c; --bom:#257de0; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns:400px 1fr; font:400 15px/1.4 Barlow, "Segoe UI", sans-serif; color:var(--tinta); }
+  aside { overflow-y:auto; background:#fff; border-right:1px solid var(--linha); }
+  #mapa { position:relative; min-width:0; }
+  button, input, select { font:inherit; color:inherit; }
+  :focus-visible { outline:3px solid var(--bom); outline-offset:1px; }
+  .busca { position:sticky; top:0; z-index:2; background:#fff; padding:14px 18px 12px; border-bottom:1px solid var(--linha); display:grid; gap:8px; }
+  .busca label { display:grid; grid-template-columns:78px 1fr; align-items:center; color:var(--suave); }
+  .busca select, .busca input { width:100%; padding:7px 9px; border:1px solid #8e99a6; border-radius:3px; background:#fff; color:var(--tinta); }
+  #achados { max-height:46vh; overflow:auto; border:1px solid var(--linha); }
+  #achados:empty { display:none; }
+  .item { display:flex; justify-content:space-between; gap:12px; width:100%; padding:7px 10px; border:0; border-bottom:1px solid var(--chao); background:none; text-align:left; cursor:pointer; }
+  .item:hover { background:var(--chao); }
+  .item small { color:var(--suave); font-size:13px; text-align:right; }
+  .vazio { margin:0; padding:8px 10px; color:var(--suave); }
+  .placa { margin:16px 18px 10px; padding:13px 16px 14px; background:var(--placa); color:#fff; border-radius:5px; box-shadow:inset 0 0 0 2px var(--placa), inset 0 0 0 3.5px #fff; }
+  .placa h1 { margin:0; font:600 30px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; overflow-wrap:anywhere; }
+  .placa p { margin:5px 0 0; font-size:14px; }
+  .volta { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 18px; }
+  .volta button { border:0; background:none; padding:2px 0; color:var(--placa); text-decoration:underline; cursor:pointer; }
+  #resumo { margin:6px 18px 4px; color:var(--suave); }
+  #aviso { margin:8px 18px; padding:9px 12px; background:#fff4e0; border-left:4px solid #d28e05; font-size:14px; }
+  #aviso:empty { display:none; }
+  h2 { margin:20px 18px 6px; font-size:16px; font-weight:600; }
+  .dica { margin:0 18px 6px; color:var(--suave); font-size:14px; }
+  #itens button { display:grid; grid-template-columns:1fr auto; gap:3px 10px; width:100%; padding:7px 18px 9px; border:0; border-left:5px solid transparent; background:none; text-align:left; cursor:pointer; }
+  #itens button:hover { background:var(--chao); }
+  #itens button[aria-pressed=true] { border-left-color:var(--placa); background:#e9effa; font-weight:600; }
+  #itens .v { font-variant-numeric:tabular-nums; font-weight:600; }
+  .barra { grid-column:1/-1; position:relative; height:7px; background:#e1e6ec; }
+  .barra i { position:absolute; inset:0 auto 0 0; background:var(--ruim); border-radius:0 3px 3px 0; }
+  .barra b { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--tinta); }
+  #filhos .item { padding-inline:18px; }
+  footer { margin:22px 18px 26px; padding-top:12px; border-top:1px solid var(--linha); color:var(--suave); font-size:13.5px; }
+  footer p { margin:0 0 8px; }
+  a { color:var(--placa); }
+  .clique, .legenda { position:absolute; z-index:1; background:#fff; border-radius:4px; box-shadow:0 1px 5px rgba(20,30,45,.35); font:400 14px/1.4 Barlow, "Segoe UI", sans-serif; }
+  .clique { top:10px; left:10px; padding:7px 12px; margin:0; border:0; display:flex; gap:12px; align-items:center; }
+  .clique label { display:flex; gap:5px; align-items:center; cursor:pointer; }
+  .legenda { left:10px; bottom:26px; padding:9px 12px; max-width:260px; }
+  .legenda div { display:flex; align-items:center; gap:8px; }
+  .legenda i { width:20px; height:12px; flex:none; }
+  .legenda strong { display:block; margin-bottom:4px; font-weight:600; }
+  .maplibregl-popup-content { font:400 14px/1.35 Barlow, sans-serif; padding:7px 10px; }
+  @media (max-width:800px) {
+    body { height:auto; display:flex; flex-direction:column-reverse; justify-content:flex-end; }
+    #mapa { height:52vh; } aside { border:0; overflow:visible; }
+    .busca { position:static; }
+    .legenda { bottom:34px; font-size:12.5px; padding:6px 9px; }
+    .clique { font-size:13px; gap:9px; padding:6px 9px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="busca">
+    <label>Município <select id="mun"></select></label>
+    <label>Buscar <input id="q" type="search" placeholder="Bairro, rua ou código do setor" autocomplete="off"></label>
+    <div id="achados" aria-live="polite"></div>
+  </div>
+  <div class="placa"><h1 id="nome">Carregando</h1><p id="onde"></p></div>
+  <nav class="volta" id="volta" aria-label="Voltar para"></nav>
+  <p id="resumo"></p>
+  <p id="aviso"></p>
+  <h2 id="t-itens">Moradores que vivem em trecho de rua…</h2>
+  <p class="dica" id="dica"></p>
+  <div id="itens"></div>
+  <div id="filhos"></div>
+  <footer>
+    <p>Retrato da coleta do Censo 2022 (agosto de 2022 a maio de 2023), não da rua hoje. O IBGE pesquisou só setores urbanos, favelas e partes urbanizadas da área rural.</p>
+    <p>O item vale para o trecho onde a pessoa mora: “sem ponto de ônibus” não quer dizer bairro sem ônibus. Poste com lâmpada quebrada conta como poste. Obstáculo e rampa só são contados onde há calçada.</p>
+    <p>Setores com poucos domicílios têm os números omitidos pelo IBGE e ficam fora das somas de bairro e de rua.</p>
+    <p>Fonte: IBGE, Censo Demográfico 2022, <a href="https://www.ibge.gov.br/apps/PUED/2022/">Pesquisa Urbanística do Entorno dos Domicílios</a>. Elaboração: NEX, Núcleo de Estudos Estratégicos.</p>
+  </footer>
+</aside>
+<main id="mapa">
+  <fieldset class="clique" id="clique" aria-label="O que o clique no mapa seleciona">
+    <span>Clique seleciona</span>
+    <label><input type="radio" name="modo" value="bairro"> bairro</label>
+    <label><input type="radio" name="modo" value="setor" checked> setor</label>
+    <label><input type="radio" name="modo" value="rua"> rua</label>
+  </fieldset>
+  <div class="legenda" id="legenda"></div>
+</main>
+<script>
+// Ordem igual à do gerador (scripts/04_gerar_plataforma.py). "ruins" = códigos do trecho que contam como falta.
+const ITENS = [
+  ["sem calçada", "2", "1"],
+  ["com obstáculo na calçada", "1", "2"],
+  ["sem rampa para cadeirante", "2", "1"],
+  ["sem árvore", "1", "234"],
+  ["sem poste de luz", "2", "1"],
+  ["sem pavimento", "2", "1"],
+  ["sem bueiro", "2", "1"],
+  ["sem ponto de ônibus", "2", "1"],
+  ["sem sinalização para bicicleta", "2", "1"],
+  ["onde não passa ônibus nem caminhão", "234", "1"],
+];
+const RAMPA = ["#fde3d0", "#f9b98f", "#f0874f", "#c2410c", "#7c2608"], CINZA = "#b3bbc5";
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString("pt-BR");
+const pct = p => p === null ? "sem dado" : p.toLocaleString("pt-BR", { minimumFractionDigits:1, maximumFractionDigits:1 }) + "%";
+const limpo = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const vazia = { type:"FeatureCollection", features:[] };
+const col = features => ({ type:"FeatureCollection", features });
+
+let D, sel, item = 3, indice = [], pedido = 0;
+
+// ---------- dados ----------
+function linha(d) {
+  const out = []; let x = 0, y = 0;
+  for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i+1]; out.push([x/1e5, y/1e5]); }
+  return out;
+}
+const poligono = a => ({ type:"MultiPolygon", coordinates:a.map(p => p.map(linha)) });
+const taxa = (v, i) => { const r = v[1+2*i], b = v[2+2*i]; return r + b ? 100*r/(r+b) : null; };
+function soma(listas) {
+  const t = Array(1 + 2*ITENS.length).fill(0);
+  for (const v of listas) if (v) v.forEach((x, i) => t[i] += x);
+  return t;
+}
+const somaSetores = ids => soma(ids.map(i => D.setores[i].v));
+function somaTrechos(ids) {      // mesmo formato, mas contando trechos: avenida comercial quase não tem morador
+  const t = Array(1 + 2*ITENS.length).fill(0);
+  for (const i of ids) {
+    const f = D.faces[i]; t[0] += f.pess;
+    ITENS.forEach((it, k) => { const e = estado(f.cod, k); if (e) t[(e === 2 ? 1 : 2) + 2*k]++; });
+  }
+  return t;
+}
+const estado = (cod, k) => !cod ? 0 : ITENS[k][1].includes(cod[k]) ? 2 : ITENS[k][2].includes(cod[k]) ? 1 : 0;
+
+async function abrir(cod) {
+  const meu = ++pedido;
+  $("nome").textContent = "Carregando"; $("onde").textContent = "";
+  let d;
+  try {
+    const r = await fetch(`dados/${cod}.json`);
+    if (!r.ok) throw new Error(r.status);
+    d = await r.json();
+  } catch (e) {
+    if (meu === pedido) { $("nome").textContent = "Dados não carregados"; $("onde").textContent = "Confira a internet e escolha o município de novo."; }
+    return;
+  }
+  if (meu !== pedido) return;
+  d.setores = d.setores.map(([cod, bairro, fcu, v, g]) => ({ cod, bairro, fcu, v, g:poligono(g), ruas:new Set() }));
+  d.bairros = d.bairros.map(([nome, g]) => ({ nome, g:poligono(g), setores:[] }));
+  d.setores.forEach((s, i) => { if (s.bairro >= 0) d.bairros[s.bairro].setores.push(i); });
+  d.ruas = d.ruas.map(nome => ({ nome, faces:[], setores:new Set() }));
+  d.faces = d.faces.map(([setor, rua, cod, pess, g], i) => {
+    d.ruas[rua].faces.push(i); d.ruas[rua].setores.add(setor); d.setores[setor].ruas.add(rua);
+    return { setor, rua, cod, pess, g:linha(g) };
+  });
+  d.ruas.forEach(r => {
+    const b = [...r.setores].map(i => d.setores[i].bairro).filter(x => x >= 0);
+    r.bairros = [...new Set(b)].map(x => d.bairros[x].nome);
+  });
+  d.busca = [
+    ...d.bairros.map((b, id) => ({ tipo:"bairro", id, txt:b.nome, obs:"bairro", k:limpo(b.nome) })),
+    ...d.ruas.map((r, id) => ({ tipo:"rua", id, txt:r.nome, obs:r.bairros.slice(0, 2).join(", ") || "rua", k:limpo(r.nome) })),
+    ...d.setores.map((s, id) => ({ tipo:"setor", id, txt:s.cod, obs:"setor", k:s.cod })),
+  ];
+  D = d;
+  const semBairro = !D.bairros.length;
+  document.querySelector("[value=bairro]").disabled = semBairro;
+  if (semBairro && modo() === "bairro") document.querySelector("[value=setor]").checked = true;
+  mapa.getSource("setores").setData(col(D.setores.map((s, id) => ({ type:"Feature", id, geometry:s.g, properties:Object.fromEntries(ITENS.map((_, k) => ["p"+k, s.v ? taxa(s.v, k) ?? -1 : -1])) }))));
+  mapa.getSource("bairros").setData(col(D.bairros.map((b, id) => ({ type:"Feature", id, geometry:b.g, properties:{} }))));
+  mapa.getSource("faces").setData(col(D.faces.map((f, id) => ({ type:"Feature", id, geometry:{ type:"LineString", coordinates:f.g }, properties:Object.fromEntries(ITENS.map((_, k) => ["e"+k, estado(f.cod, k)])) }))));
+  escolher("mun", 0);
+}
+
+// ---------- mapa ----------
+const mapa = new maplibregl.Map({
+  container:"mapa", center:[-60.02, -3.08], zoom:11, attributionControl:{ compact:false },
+  style:{ version:8, sources:{ osm:{ type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19, attribution:"© OpenStreetMap" } },
+    layers:[{ id:"osm", type:"raster", source:"osm", paint:{ "raster-saturation":-1, "raster-contrast":-.15, "raster-brightness-min":.12 } }] },
+});
+mapa.addControl(new maplibregl.NavigationControl({ showCompass:false }), "top-right");
+const modo = () => document.querySelector("[name=modo]:checked").value;
+
+function faixas() {       // cortes em quintis do município, sem repetir valor
+  const v = D.setores.map(s => s.v ? taxa(s.v, item) : null).filter(x => x !== null).sort((a, b) => a - b);
+  if (!v.length) return [];
+  return [...new Set([.2, .4, .6, .8].map(q => Math.round(v[Math.floor(q*(v.length-1))])))].filter(c => c > v[0] && c > 0);
+}
+function pintar() {
+  const c = faixas(), cores = c.length ? c.concat(0).map((_, i) => RAMPA[Math.round(i*4/c.length)]) : [RAMPA[0]];
+  const p = ["get", "p"+item];
+  mapa.setPaintProperty("setores", "fill-color", ["case", ["<", p, 0], CINZA, c.length ? ["step", p, cores[0], ...c.flatMap((x, i) => [x, cores[i+1]])] : cores[0]]);
+  if (D.porTrecho) mapa.setPaintProperty("faces", "line-color", ["match", ["get", "e"+item], 2, "#c2410c", 1, "#257de0", "#7d8793"]);
+  const L = $("legenda"); L.replaceChildren();
+  const add = (cor, txt) => { const d = document.createElement("div"), i = document.createElement("i"); i.style.background = cor; d.append(i, txt); L.append(d); };
+  const t = document.createElement("strong"); t.textContent = `Moradores em trecho ${ITENS[item][0]}, por setor`; L.append(t);
+  if (!c.length) add(cores[0], "todos os setores em nível parecido");
+  else cores.forEach((k, i) => add(k, i === 0 ? `menos de ${c[0]}%` : i === c.length ? `${c[i-1]}% ou mais` : `${c[i-1]}% a ${c[i]}%`));
+  add(CINZA, "número omitido ou não se aplica");
+  if (D.porTrecho) { add("#c2410c", `trecho ${ITENS[item][0]}`); add("#257de0", "trecho em ordem"); }
+}
+function limites(geos) {
+  const b = new maplibregl.LngLatBounds();
+  const anda = c => typeof c[0] === "number" ? b.extend(c) : c.forEach(anda);
+  geos.forEach(anda); return b;
+}
+mapa.on("load", async () => {
+  for (const s of ["setores", "bairros", "faces", "sel"]) mapa.addSource(s, { type:"geojson", data:vazia });
+  mapa.addLayer({ id:"setores", type:"fill", source:"setores", paint:{ "fill-color":CINZA, "fill-opacity":["interpolate", ["linear"], ["zoom"], 12, .78, 16, .42] } });
+  mapa.addLayer({ id:"setores-l", type:"line", source:"setores", minzoom:12, paint:{ "line-color":"#fff", "line-width":.8 } });
+  mapa.addLayer({ id:"faces", type:"line", source:"faces", minzoom:13, paint:{ "line-color":"#56616e", "line-width":["interpolate", ["linear"], ["zoom"], 13, .4, 17, 3] } });
+  mapa.addLayer({ id:"faces-alvo", type:"line", source:"faces", minzoom:13, paint:{ "line-color":"#000", "line-opacity":0, "line-width":14 } });
+  mapa.addLayer({ id:"bairros-l", type:"line", source:"bairros", paint:{ "line-color":"#1c2530", "line-width":1.1, "line-opacity":.65 } });
+  mapa.addLayer({ id:"bairros-alvo", type:"fill", source:"bairros", paint:{ "fill-opacity":0 } });
+  mapa.addLayer({ id:"sel-b", type:"line", source:"sel", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#fff", "line-width":9 } });
+  mapa.addLayer({ id:"sel", type:"line", source:"sel", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#17408b", "line-width":5 } });
+  const dica = new maplibregl.Popup({ closeButton:false, closeOnClick:false });
+  const alvo = e => {
+    const m = modo(), camada = { bairro:"bairros-alvo", setor:"setores", rua:"faces-alvo" }[m];
+    const f = mapa.queryRenderedFeatures(e.point, { layers:[camada] })[0];
+    return f && { tipo:m, id:m === "rua" ? D.faces[f.id].rua : f.id };
+  };
+  mapa.on("click", e => {
+    if (!D) return;
+    const a = alvo(e);
+    if (a) return escolher(a.tipo, a.id);
+    const txt = modo() === "rua" && mapa.getZoom() < 13 ? "Aproxime o mapa para clicar numa rua." : `Nenhum dado de ${modo()} aqui. O IBGE só pesquisou áreas urbanizadas.`;
+    new maplibregl.Popup({ closeButton:false }).setLngLat(e.lngLat).setText(txt).addTo(mapa);
+  });
+  mapa.on("mousemove", e => {
+    const a = D && alvo(e);
+    mapa.getCanvas().style.cursor = a ? "pointer" : "";
+    if (!a) return dica.remove();
+    const s = a.tipo === "setor" && D.setores[a.id];
+    const v = s ? s.v : a.tipo === "bairro" ? somaSetores(D.bairros[a.id].setores) : null;
+    dica.setLngLat(e.lngLat).setText(titulo(a.tipo, a.id) + (v ? `: ${pct(taxa(v, item))} ${ITENS[item][0]}` : s ? ": número omitido pelo IBGE" : "")).addTo(mapa);
+  });
+  mapa.on("mouseout", () => dica.remove());
+  try { indice = await (await fetch("dados/indice.json")).json(); }
+  catch { $("nome").textContent = "Dados não carregados"; $("onde").textContent = "Abra a página pela internet ou por um servidor local, não como arquivo."; return; }
+  $("mun").append(...indice.map(([c, n]) => new Option(n, c, false, c === "1302603")));
+  abrir("1302603");
+});
+
+// ---------- seleção ----------
+const titulo = (tipo, id) => tipo === "mun" ? D.nome : tipo === "setor" ? "Setor " + D.setores[id].cod : D[tipo + "s"][id].nome;
+
+function escolher(tipo, id) {
+  sel = { tipo, id };
+  $("achados").replaceChildren(); $("q").value = "";
+  const geos = { mun:() => D.setores.map(s => s.g.coordinates), bairro:() => [D.bairros[id].g.coordinates],
+    setor:() => [D.setores[id].g.coordinates], rua:() => D.ruas[id].faces.map(i => D.faces[i].g) }[tipo]();
+  mapa.getSource("sel").setData(tipo === "mun" ? vazia : tipo === "rua"
+    ? { type:"Feature", properties:{}, geometry:{ type:"MultiLineString", coordinates:geos } }
+    : { type:"Feature", properties:{}, geometry:{ type:"MultiPolygon", coordinates:geos[0] } });
+  const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  mapa.fitBounds(limites(tipo === "mun" ? sede() : geos), { padding:70, maxZoom:17, duration:parado ? 0 : 700 });
+  mostrar(); pintar();
+  document.querySelector("aside").scrollTop = 0;
+}
+// O município enquadra a cidade, não os distritos distantes: setores a até ~25 km da mediana
+function sede() {
+  const c = D.setores.map(s => s.g.coordinates[0][0][0]), med = k => c.map(p => p[k]).sort((a, b) => a - b)[c.length >> 1];
+  const x = med(0), y = med(1);
+  return D.setores.filter((_, i) => Math.hypot(c[i][0]-x, c[i][1]-y) < .22).map(s => s.g.coordinates);
+}
+
+function mostrar() {
+  const { tipo, id } = sel, o = tipo === "mun" ? D : D[{ bairro:"bairros", setor:"setores", rua:"ruas" }[tipo]][id];
+  const trecho = tipo === "rua" && D.porTrecho;
+  const v = tipo === "mun" ? D.total : tipo === "bairro" ? somaSetores(o.setores) : tipo === "setor" ? o.v
+    : trecho ? somaTrechos(o.faces) : somaSetores([...o.setores]);
+  const bairroDe = s => s.bairro >= 0 ? D.bairros[s.bairro].nome : "";
+  $("nome").textContent = titulo(tipo, id);
+  $("onde").textContent = tipo === "mun" ? "Amazonas" : tipo === "bairro" ? `Bairro de ${D.nome}`
+    : tipo === "setor" ? [bairroDe(o), D.nome].filter(Boolean).join(", ") : [...o.bairros.slice(0, 3), D.nome].join(", ");
+
+  const volta = [];
+  if (tipo !== "mun") volta.push(["mun", 0]);
+  if (tipo === "setor" && o.bairro >= 0) volta.push(["bairro", o.bairro]);
+  $("volta").replaceChildren(...volta.map(([t, i]) => { const b = document.createElement("button"); b.textContent = `Ver ${titulo(t, i)}`; b.onclick = () => escolher(t, i); return b; }));
+
+  const conta = (n, um, mais) => `${num(n)} ${n === 1 ? um : mais}`;
+  $("resumo").textContent = tipo === "mun" ? `${num(v[0])} moradores em ${conta(o.setores.length, "setor pesquisado", "setores pesquisados")}.`
+    : tipo === "bairro" ? `${num(v[0])} moradores em ${conta(o.setores.length, "setor pesquisado", "setores pesquisados")}.`
+    : tipo === "setor" ? (v ? `${num(v[0])} moradores.` : "") + (o.fcu ? ` Favela ou comunidade urbana: ${o.fcu}.` : "")
+    : `${conta(o.faces.length, "trecho", "trechos")} em ${conta(o.setores.size, "setor", "setores")}.` + (trecho ? ` ${num(v[0])} moradores.` : "");
+  $("aviso").textContent = tipo === "setor" && !v ? "O IBGE omitiu os números deste setor porque há poucos domicílios e as pessoas poderiam ser identificadas."
+    : tipo === "rua" && !trecho ? "Estes números são dos setores por onde a rua passa, não só dela. O IBGE já publicou o dado de cada trecho, mas o servidor dele não respondeu em 17/12/2026; o dado entra aqui assim que for baixado." : "";
+  $("t-itens").textContent = trecho ? "Trechos desta rua…" : "Moradores que vivem em trecho de rua…";
+  $("dica").textContent = (tipo === "mun" || trecho ? "" : `O traço preto marca a média de ${D.nome}. `) + "Toque num item para pintar o mapa.";
+
+  $("itens").replaceChildren(...ITENS.map(([nome], k) => {
+    const b = document.createElement("button"), p = v ? taxa(v, k) : null;
+    b.setAttribute("aria-pressed", k === item);
+    b.innerHTML = `<span>${nome}</span><span class="v">${pct(p)}</span><span class="barra"><i style="width:${p ?? 0}%"></i>${tipo === "mun" || trecho ? "" : `<b style="left:${taxa(D.total, k)}%"></b>`}</span>`;
+    b.onclick = () => { item = k; mostrar(); pintar(); document.querySelectorAll("#itens button")[k].focus(); };
+    return b;
+  }));
+
+  const F = $("filhos"); F.replaceChildren();
+  const bloco = (nome, itens) => {
+    if (!itens.length) return;
+    const h = document.createElement("h2"); h.textContent = nome; F.append(h);
+    let n = 0;
+    const mais = document.createElement("button"); mais.className = "item"; mais.style.color = "var(--placa)";
+    const abre = () => { itens.slice(n, n += 40).forEach(x => mais.before(botao(...x))); mais.hidden = n >= itens.length; mais.textContent = `Mostrar mais (faltam ${num(itens.length - n)})`; };
+    F.append(mais); mais.onclick = abre; abre();
+  };
+  const ord = l => l.sort((a, b) => b[3] - a[3]);
+  const setor = i => { const s = D.setores[i], p = s.v ? taxa(s.v, item) : null; return ["setor", i, pct(p), p ?? -1]; };
+  const ruas = s => [...s].map(i => ["rua", i, `${D.ruas[i].faces.length} tr.`]).sort((a, b) => D.ruas[a[1]].nome.localeCompare(D.ruas[b[1]].nome, "pt", { numeric:true }));
+  const q = ITENS[item][0];
+  if (tipo === "mun") bloco(`Bairros, do maior para o menor: ${q}`, ord(D.bairros.map((b, i) => { const p = taxa(somaSetores(b.setores), item); return ["bairro", i, pct(p), p ?? -1]; })));
+  if (tipo === "mun" && !D.bairros.length) bloco(`Setores, do maior para o menor: ${q}`, ord(D.setores.map((_, i) => setor(i))));
+  if (tipo === "bairro") { bloco(`Setores, do maior para o menor: ${q}`, ord(o.setores.map(setor))); bloco("Ruas do bairro", ruas(new Set(o.setores.flatMap(i => [...D.setores[i].ruas])))); }
+  if (tipo === "setor") bloco("Ruas do setor", ruas(o.ruas));
+  if (tipo === "rua") bloco(`Setores por onde passa: ${q}`, ord([...o.setores].map(setor)));
+}
+function botao(tipo, id, obs) {
+  const b = document.createElement("button"), s = document.createElement("small");
+  b.className = "item"; s.textContent = obs; b.append(titulo(tipo, id), s); b.onclick = () => escolher(tipo, id);
+  return b;
+}
+
+// ---------- controles ----------
+$("mun").onchange = e => abrir(e.target.value);
+$("q").oninput = () => {
+  const q = limpo($("q").value.trim());
+  if (!D || q.length < 2) return $("achados").replaceChildren();
+  const r = [];
+  for (const x of D.busca) {       // começo do nome vale mais que meio de palavra
+    const p = q.split(/\s+/); if (!p.every(w => x.k.includes(w))) continue;
+    r.push([(x.k === q ? 0 : x.k.startsWith(q + " ") ? .4 : x.k.startsWith(q) ? 1 : x.k.includes(" " + q) ? 2 : 3) + (x.tipo === "bairro" ? 0 : .5), x]);
+  }
+  r.sort((a, b) => a[0] - b[0] || a[1].txt.localeCompare(b[1].txt, "pt", { numeric:true }));
+  if (!r.length) { const p = document.createElement("p"); p.className = "vazio"; p.textContent = `Nada com esse nome em ${D.nome}. O IBGE escreve sem acento e às vezes abrevia: tente só uma parte.`; return $("achados").replaceChildren(p); }
+  $("achados").replaceChildren(...r.slice(0, 40).map(([, x]) => botao(x.tipo, x.id, x.obs)));
+};
+$("q").onkeydown = e => { if (e.key === "Enter") $("achados").querySelector("button")?.click(); if (e.key === "Escape") $("achados").replaceChildren(); };
+</script>
+</body>
+</html>
