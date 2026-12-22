@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
-  :root { --placa:#17408b; --tinta:#1c2530; --suave:#566271; --linha:#d9dee5; --chao:#eef1f4; --ruim:#c2410c; --bom:#257de0; }
+  :root { --placa:#0B3B47; --nex:#0097B2; --tinta:#1c2530; --suave:#566271; --linha:#d9dee5; --chao:#eef1f4; --ruim:#c2410c; --tem:#0f8f80; --bom:#0097B2; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; height:100vh; display:grid; grid-template-columns:400px 1fr; font:400 15px/1.4 Barlow, "Segoe UI", sans-serif; color:var(--tinta); }
@@ -38,12 +38,42 @@
   #aviso:empty { display:none; }
   h2 { margin:20px 18px 6px; font-size:16px; font-weight:600; }
   .dica { margin:0 18px 6px; color:var(--suave); font-size:14px; }
-  #itens button { display:grid; grid-template-columns:1fr auto; gap:3px 10px; width:100%; padding:7px 18px 9px; border:0; border-left:5px solid transparent; background:none; text-align:left; cursor:pointer; }
-  #itens button:hover { background:var(--chao); }
-  #itens button[aria-pressed=true] { border-left-color:var(--placa); background:#e9effa; font-weight:600; }
-  #itens .v { font-variant-numeric:tabular-nums; font-weight:600; }
-  .barra { grid-column:1/-1; position:relative; height:7px; background:#e1e6ec; }
-  .barra i { position:absolute; inset:0 auto 0 0; background:var(--ruim); border-radius:0 3px 3px 0; }
+  .tema { margin:10px 18px; border:1px solid var(--linha); border-top:3px solid var(--nex); border-radius:4px; overflow:hidden; }
+  .tema h3 { margin:0; padding:8px 12px 4px; font:600 17px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; color:var(--placa); }
+  .temas button { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:2px 10px; width:100%; padding:6px 12px 9px; border:0; border-left:4px solid transparent; background:none; text-align:left; cursor:pointer; }
+  .temas button:hover { background:var(--chao); }
+  .temas button[aria-pressed=true] { border-left-color:var(--nex); background:#e3f3f6; }
+  .temas button[aria-pressed=true] .f { font-weight:600; }
+  .temas .f, .temas .t { font-variant-numeric:tabular-nums; }
+  .temas .f b { color:var(--ruim); } .temas .t { text-align:right; color:var(--suave); } .temas .t b { color:var(--tem); }
+  .barra { grid-column:1/-1; position:relative; height:8px; background:#cfe9e6; }
+  .barra i { position:absolute; inset:0 auto 0 0; background:var(--ruim); }
+  .barra.nd { background:#e1e6ec; }
+  .imprimir { justify-self:end; border:1px solid var(--placa); background:#fff; color:var(--placa); padding:5px 12px; border-radius:3px; cursor:pointer; font-weight:600; white-space:nowrap; flex:none; }
+  .imprimir:hover { background:var(--placa); color:#fff; }
+  .marca { display:flex; align-items:center; gap:10px; font:600 17px/1.15 "Barlow Condensed", "Arial Narrow", sans-serif; color:var(--placa); }
+  .marca img { width:38px; height:auto; }
+  #relatorio { display:none; }
+  @media print {
+    @page { size:A4; margin:14mm 13mm; }
+    body { display:block; height:auto; font-size:11.5pt; }
+    body > aside, body > main { display:none !important; }
+    #relatorio { display:block; color:var(--tinta); }
+    #relatorio header { display:flex; align-items:center; gap:14px; padding-bottom:10px; border-bottom:3px solid var(--nex); }
+    #relatorio header img { width:62px; }
+    #relatorio header h1 { margin:0; font:600 24pt/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; color:var(--placa); }
+    #relatorio header p { margin:2px 0 0; color:var(--suave); }
+    #relatorio .mapa-img { display:block; width:100%; max-height:95mm; object-fit:cover; margin:10px 0 4px; border:1px solid var(--linha); }
+    #relatorio .leg { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:9pt; color:var(--suave); }
+    #relatorio .leg span { display:inline-flex; align-items:center; gap:5px; }
+    #relatorio .leg i { width:14px; height:9px; display:inline-block; }
+    #relatorio .temas { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 6mm; margin-top:8px; }
+    #relatorio .tema { margin:6px 0; break-inside:avoid; }
+    #relatorio .temas button { padding:4px 10px 6px; }
+    #relatorio .notas { margin-top:10px; padding-top:8px; border-top:1px solid var(--linha); font-size:8.5pt; color:var(--suave); }
+    #relatorio .notas p { margin:0 0 4px; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
   .barra b { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--tinta); }
   #filhos .item { padding-inline:18px; }
   footer { margin:22px 18px 26px; padding-top:12px; border-top:1px solid var(--linha); color:var(--suave); font-size:13.5px; }
@@ -71,6 +101,7 @@
 <body>
 <aside>
   <div class="busca">
+    <div class="marca"><img src="nex-logo.png" alt="NEX – Hub de Análises Estratégicas" width="178" height="172"><span>Como é a rua<br><small style="font:400 13px Barlow, sans-serif; color:var(--suave)">Entorno dos domicílios, Censo 2022</small></span></div>
     <label>Município <select id="mun"></select></label>
     <label>Buscar <input id="q" type="search" placeholder="Bairro, rua ou código do setor" autocomplete="off"></label>
     <div id="achados" aria-live="polite"></div>
@@ -79,15 +110,15 @@
   <nav class="volta" id="volta" aria-label="Voltar para"></nav>
   <p id="resumo"></p>
   <p id="aviso"></p>
-  <h2 id="t-itens">Moradores que vivem em trecho de rua…</h2>
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin:20px 18px 6px;"><h2 id="t-itens" style="margin:0">Moradores que vivem em trecho de rua…</h2><button class="imprimir" id="imprimir" type="button">Imprimir relatório</button></div>
   <p class="dica" id="dica"></p>
-  <div id="itens"></div>
+  <div id="itens" class="temas"></div>
   <div id="filhos"></div>
-  <footer>
+  <footer id="rodape">
     <p>Retrato da coleta do Censo 2022 (agosto de 2022 a maio de 2023), não da rua hoje. O IBGE pesquisou só setores urbanos, favelas e partes urbanizadas da área rural.</p>
     <p>O item vale para o trecho onde a pessoa mora: “sem ponto de ônibus” não quer dizer bairro sem ônibus. Poste com lâmpada quebrada conta como poste. Obstáculo e rampa só são contados onde há calçada.</p>
     <p>Setores com poucos domicílios têm os números omitidos pelo IBGE e ficam fora das somas de bairro e de rua.</p>
-    <p>Fonte: IBGE, Censo Demográfico 2022, <a href="https://www.ibge.gov.br/apps/PUED/2022/">Pesquisa Urbanística do Entorno dos Domicílios</a>. Elaboração: NEX, Núcleo de Estudos Estratégicos.</p>
+    <p>Fonte: IBGE, Censo Demográfico 2022, <a href="https://www.ibge.gov.br/apps/PUED/2022/">Pesquisa Urbanística do Entorno dos Domicílios</a>. Elaboração: NEX – Hub de Análises Estratégicas.</p>
   </footer>
 </aside>
 <main id="mapa">
@@ -99,6 +130,7 @@
   </fieldset>
   <div class="legenda"><label class="ver"><input type="checkbox" id="ver-setores" checked> Cores por setor</label><div id="legenda"></div></div>
 </main>
+<section id="relatorio" aria-hidden="true"></section>
 <script>
 // Ordem igual à do gerador (scripts/04_gerar_plataforma.py). [1] = códigos do trecho que contam como falta, [2] = em ordem, [3] = nome do trecho em ordem.
 const ITENS = [
@@ -114,6 +146,8 @@ const ITENS = [
   ["onde não passa ônibus nem caminhão", "234", "1", "onde passa ônibus ou caminhão"],
 ];
 // Ruas usam roxo e verde-azulado, cores que não existem na rampa laranja dos setores
+// Cards por tema: índices de ITENS
+const TEMAS = [["Calçada e acessibilidade", [0, 1, 2]], ["Pavimentação e drenagem", [5, 6]], ["Iluminação e arborização", [4, 3]], ["Mobilidade", [7, 8, 9]]];
 const FALTA = "#7b2d8e", TEM = "#0f8f80", SEM = "#a3abb4";
 const RAMPA = ["#fde3d0", "#f9b98f", "#f0874f", "#c2410c", "#7c2608"], CINZA = "#b3bbc5";
 const $ = id => document.getElementById(id);
@@ -191,7 +225,7 @@ async function abrir(cod) {
 
 // ---------- mapa ----------
 const mapa = new maplibregl.Map({
-  container:"mapa", center:[-60.02, -3.08], zoom:11, attributionControl:{ compact:false },
+  container:"mapa", preserveDrawingBuffer:true, center:[-60.02, -3.08], zoom:11, attributionControl:{ compact:false },
   style:{ version:8, sources:{ osm:{ type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19, attribution:"© OpenStreetMap" } },
     layers:[{ id:"osm", type:"raster", source:"osm", paint:{ "raster-saturation":-1, "raster-contrast":-.15, "raster-brightness-min":.12 } }] },
 });
@@ -245,7 +279,7 @@ mapa.on("load", async () => {
   mapa.addLayer({ id:"bairros-l", type:"line", source:"bairros", paint:{ "line-color":"#1c2530", "line-width":1.1, "line-opacity":.65 } });
   mapa.addLayer({ id:"bairros-alvo", type:"fill", source:"bairros", paint:{ "fill-opacity":0 } });
   mapa.addLayer({ id:"sel-b", type:"line", source:"sel", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#fff", "line-width":9 } });
-  mapa.addLayer({ id:"sel", type:"line", source:"sel", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#17408b", "line-width":5 } });
+  mapa.addLayer({ id:"sel", type:"line", source:"sel", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#0B3B47", "line-width":5 } });
   const dica = new maplibregl.Popup({ closeButton:false, closeOnClick:false });
   const alvo = e => {
     const m = modo(), camada = { bairro:"bairros-alvo", setor:"setores", rua:"faces-alvo" }[m];
@@ -322,12 +356,19 @@ function mostrar() {
   $("t-itens").textContent = trecho ? "Trechos desta rua…" : "Moradores que vivem em trecho de rua…";
   $("dica").textContent = (tipo === "mun" || trecho ? "" : `O traço preto marca a média de ${D.nome}. `) + "Toque num item para pintar o mapa.";
 
-  $("itens").replaceChildren(...ITENS.map(([nome], k) => {
-    const b = document.createElement("button"), p = v ? taxa(v, k) : null;
-    b.setAttribute("aria-pressed", k === item);
-    b.innerHTML = `<span>${nome}</span><span class="v">${pct(p)}</span><span class="barra"><i style="width:${p ?? 0}%"></i>${tipo === "mun" || trecho ? "" : `<b style="left:${taxa(D.total, k)}%"></b>`}</span>`;
-    b.onclick = () => { item = k; mostrar(); pintar(); document.querySelectorAll("#itens button")[k].focus(); };
-    return b;
+  $("itens").replaceChildren(...TEMAS.map(([tema, ks]) => {
+    const c = document.createElement("section"), h = document.createElement("h3");
+    c.className = "tema"; h.textContent = tema; c.append(h);
+    for (const k of ks) {
+      const b = document.createElement("button"), p = v ? taxa(v, k) : null;
+      b.setAttribute("aria-pressed", k === item); b.dataset.k = k;
+      // % de quem tem = complemento entre os trechos com resposta (sem "não se aplica")
+      b.innerHTML = `<span class="f">${ITENS[k][0]} <b>${pct(p)}</b></span><span class="t">${ITENS[k][3]} <b>${pct(p === null ? null : 100 - p)}</b></span>`
+        + `<span class="barra${p === null ? " nd" : ""}"><i style="width:${p ?? 0}%"></i>${tipo === "mun" || trecho ? "" : `<b style="left:${taxa(D.total, k)}%"></b>`}</span>`;
+      b.onclick = () => { item = k; mostrar(); pintar(); document.querySelector(`#itens [data-k="${k}"]`).focus(); };
+      c.append(b);
+    }
+    return c;
   }));
 
   const F = $("filhos"); F.replaceChildren();
@@ -368,6 +409,23 @@ $("q").oninput = () => {
   r.sort((a, b) => a[0] - b[0] || a[1].txt.localeCompare(b[1].txt, "pt", { numeric:true }));
   if (!r.length) { const p = document.createElement("p"); p.className = "vazio"; p.textContent = `Nada com esse nome em ${D.nome}. O IBGE escreve sem acento e às vezes abrevia: tente só uma parte.`; return $("achados").replaceChildren(p); }
   $("achados").replaceChildren(...r.slice(0, 40).map(([, x]) => botao(x.tipo, x.id, x.obs)));
+};
+$("imprimir").onclick = () => {
+  if (!D) return;
+  const R = $("relatorio"), clone = id => { const x = $(id).cloneNode(true); x.removeAttribute("id"); return x; };
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  R.innerHTML = `<header><img src="nex-logo.png" alt="NEX"><div><h1></h1><p></p></div></header>`;
+  R.querySelector("h1").textContent = $("nome").textContent;
+  R.querySelector("header p").textContent = `${$("onde").textContent} · Censo 2022, entorno dos domicílios · gerado em ${hoje}`;
+  const img = new Image(); img.className = "mapa-img"; img.alt = "Mapa da seleção"; img.src = mapa.getCanvas().toDataURL("image/png");
+  const leg = document.createElement("div"); leg.className = "leg";
+  $("legenda").querySelectorAll("div").forEach(d => { const s = document.createElement("span"); s.append(d.querySelector("i").cloneNode(), d.textContent); leg.append(s); });
+  const temas = clone("itens"); temas.querySelectorAll("button").forEach(b => b.removeAttribute("data-k"));
+  const res = document.createElement("p"); res.textContent = [$("resumo").textContent, $("aviso").textContent, $("dica").textContent.replace(" Toque num item para pintar o mapa.", "")].filter(Boolean).join(" ");
+  const t = document.createElement("h2"); t.textContent = $("t-itens").textContent; t.style.margin = "12px 0 0";
+  const notas = clone("rodape"); notas.className = "notas";
+  R.replaceChildren(R.firstChild, res, img, leg, t, temas, notas);
+  img.decode().catch(() => {}).finally(() => print());
 };
 $("q").onkeydown = e => { if (e.key === "Enter") $("achados").querySelector("button")?.click(); if (e.key === "Escape") $("achados").replaceChildren(); };
 </script>
