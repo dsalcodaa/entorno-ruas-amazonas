@@ -55,24 +55,35 @@
   .marca img { width:38px; height:auto; }
   #relatorio { display:none; }
   @media print {
-    @page { size:A4; margin:14mm 13mm; }
-    body { display:block; height:auto; font-size:11.5pt; }
+    @page { size:A3 landscape; margin:9mm; }
+    body { display:block; height:auto; }
     body > aside, body > main { display:none !important; }
-    #relatorio { display:block; color:var(--tinta); }
-    #relatorio header { display:flex; align-items:center; gap:14px; padding-bottom:10px; border-bottom:3px solid var(--nex); }
-    #relatorio header img { width:62px; }
-    #relatorio header h1 { margin:0; font:600 24pt/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; color:var(--placa); }
-    #relatorio header p { margin:2px 0 0; color:var(--suave); }
-    #relatorio .mapa-img { display:block; width:100%; max-height:95mm; object-fit:cover; margin:10px 0 4px; border:1px solid var(--linha); }
-    #relatorio .leg { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:9pt; color:var(--suave); }
-    #relatorio .leg span { display:inline-flex; align-items:center; gap:5px; }
-    #relatorio .leg i { width:14px; height:9px; display:inline-block; }
-    #relatorio .temas { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 6mm; margin-top:8px; }
-    #relatorio .tema { margin:6px 0; break-inside:avoid; }
-    #relatorio .temas button { padding:4px 10px 6px; }
-    #relatorio .notas { margin-top:10px; padding-top:8px; border-top:1px solid var(--linha); font-size:8.5pt; color:var(--suave); }
-    #relatorio .notas p { margin:0 0 4px; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #relatorio { display:grid; grid-template-rows:auto 1fr; gap:5mm; height:278mm; color:var(--tinta); font-size:9.5pt; line-height:1.3; }
+    #relatorio header { display:flex; align-items:center; gap:5mm; padding-bottom:3mm; border-bottom:1.2mm solid var(--nex); }
+    #relatorio header img { width:19mm; }
+    #relatorio header h1 { margin:0; font:600 26pt/1 "Barlow Condensed", "Arial Narrow", sans-serif; color:var(--placa); }
+    #relatorio header p { margin:1mm 0 0; color:var(--suave); font-size:10.5pt; }
+    #relatorio header .tipo { margin-left:auto; text-align:right; font:600 12pt/1.2 "Barlow Condensed", sans-serif; color:var(--placa); }
+    .r-corpo { display:grid; grid-template-columns:minmax(0,1fr) 138mm; gap:7mm; min-height:0; }
+    .r-mapa { margin:0; display:grid; grid-template-rows:1fr auto; gap:2mm; min-height:0; }
+    .r-mapa img { width:100%; height:100%; min-height:0; object-fit:cover; border:.3mm solid #8e99a6; }
+    .r-mapa .leg { display:flex; flex-wrap:wrap; gap:1mm 5mm; font-size:8.5pt; color:var(--suave); }
+    .r-mapa .leg span { display:inline-flex; align-items:center; gap:1.5mm; }
+    .r-mapa .leg i { width:5mm; height:3mm; display:inline-block; }
+    .r-lado { display:flex; flex-direction:column; gap:2.4mm; min-height:0; }
+    .r-lado > p { margin:0; }
+    .r-tema { border:.3mm solid var(--linha); border-top:.9mm solid var(--nex); border-radius:1mm; padding:1.6mm 3mm 2mm; break-inside:avoid; }
+    .r-tema h3 { margin:0 0 1mm; font:600 12pt/1.1 "Barlow Condensed", sans-serif; color:var(--placa); }
+    .r-it { display:grid; grid-template-columns:1fr 1fr; gap:0 4mm; padding:1mm 0 1.4mm; }
+    .r-it + .r-it { border-top:.2mm solid var(--chao); }
+    .r-it .t { text-align:right; }
+    .r-it b { font-size:11pt; font-variant-numeric:tabular-nums; }
+    .r-it .f b { color:var(--ruim); } .r-it .t b { color:var(--tem); }
+    .r-it small { display:block; color:var(--suave); font-size:8.5pt; font-variant-numeric:tabular-nums; }
+    .r-it .barra { height:2mm; margin-top:.8mm; }
+    .r-notas { margin-top:auto; padding-top:2mm; border-top:.3mm solid var(--linha); font-size:7.5pt; color:var(--suave); }
+    .r-notas p { margin:0 0 1mm; }
   }
   .barra b { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--tinta); }
   #filhos .item { padding-inline:18px; }
@@ -311,11 +322,12 @@ mapa.on("load", async () => {
 // ---------- seleção ----------
 const titulo = (tipo, id) => tipo === "mun" ? D.nome : tipo === "setor" ? "Setor " + D.setores[id].cod : D[tipo + "s"][id].nome;
 
+const geosDe = (tipo, id) => ({ mun:() => D.setores.map(s => s.g.coordinates), bairro:() => [D.bairros[id].g.coordinates],
+  setor:() => [D.setores[id].g.coordinates], rua:() => D.ruas[id].faces.map(i => D.faces[i].g) }[tipo]());
 function escolher(tipo, id) {
   sel = { tipo, id };
   $("achados").replaceChildren(); $("q").value = "";
-  const geos = { mun:() => D.setores.map(s => s.g.coordinates), bairro:() => [D.bairros[id].g.coordinates],
-    setor:() => [D.setores[id].g.coordinates], rua:() => D.ruas[id].faces.map(i => D.faces[i].g) }[tipo]();
+  const geos = geosDe(tipo, id);
   mapa.getSource("sel").setData(tipo === "mun" ? vazia : tipo === "rua"
     ? { type:"Feature", properties:{}, geometry:{ type:"MultiLineString", coordinates:geos } }
     : { type:"Feature", properties:{}, geometry:{ type:"MultiPolygon", coordinates:geos[0] } });
@@ -331,11 +343,12 @@ function sede() {
   return D.setores.filter((_, i) => Math.hypot(c[i][0]-x, c[i][1]-y) < .22).map(s => s.g.coordinates);
 }
 
+const valoresDe = (tipo, o) => tipo === "mun" ? D.total : tipo === "bairro" ? somaSetores(o.setores) : tipo === "setor" ? o.v
+  : D.porTrecho ? somaTrechos(o.faces) : somaSetores([...o.setores]);
 function mostrar() {
   const { tipo, id } = sel, o = tipo === "mun" ? D : D[{ bairro:"bairros", setor:"setores", rua:"ruas" }[tipo]][id];
   const trecho = tipo === "rua" && D.porTrecho;
-  const v = tipo === "mun" ? D.total : tipo === "bairro" ? somaSetores(o.setores) : tipo === "setor" ? o.v
-    : trecho ? somaTrechos(o.faces) : somaSetores([...o.setores]);
+  const v = valoresDe(tipo, o);
   const bairroDe = s => s.bairro >= 0 ? D.bairros[s.bairro].nome : "";
   $("nome").textContent = titulo(tipo, id);
   $("onde").textContent = tipo === "mun" ? "Amazonas" : tipo === "bairro" ? `Bairro de ${D.nome}`
@@ -353,6 +366,7 @@ function mostrar() {
     : `${conta(o.faces.length, "trecho", "trechos")} em ${conta(o.setores.size, "setor", "setores")}.` + (trecho ? ` ${num(v[0])} moradores.` : "");
   $("aviso").textContent = tipo === "setor" && !v ? "O IBGE omitiu os números deste setor porque há poucos domicílios e as pessoas poderiam ser identificadas."
     : tipo === "rua" && !trecho ? "Estes números são dos setores por onde a rua passa, não só dela. Nenhum trecho desta rua entrou no levantamento do IBGE." : "";
+  $("imprimir").textContent = `Imprimir ${{ mun:"município", bairro:"bairro", setor:"setor", rua:"rua" }[tipo]} (A3)`;
   $("t-itens").textContent = trecho ? "Trechos desta rua…" : "Moradores que vivem em trecho de rua…";
   $("dica").textContent = (tipo === "mun" || trecho ? "" : `O traço preto marca a média de ${D.nome}. `) + "Toque num item para pintar o mapa.";
 
@@ -410,22 +424,72 @@ $("q").oninput = () => {
   if (!r.length) { const p = document.createElement("p"); p.className = "vazio"; p.textContent = `Nada com esse nome em ${D.nome}. O IBGE escreve sem acento e às vezes abrevia: tente só uma parte.`; return $("achados").replaceChildren(p); }
   $("achados").replaceChildren(...r.slice(0, 40).map(([, x]) => botao(x.tipo, x.id, x.obs)));
 };
-$("imprimir").onclick = () => {
+// Relatório: uma folha A3 deitada. Mapa refeito fora da tela, enquadrado na seleção, em 2x.
+async function fotoMapa() {
+  const el = $("mapa"), antes = el.getAttribute("style"), vista = { center:mapa.getCenter(), zoom:mapa.getZoom() };
+  el.setAttribute("style", "position:fixed; left:-30000px; top:0; width:1150px; height:1080px;");
+  mapa.setPixelRatio(2); mapa.resize();
+  const pronto = new Promise(r => { mapa.once("idle", r); setTimeout(r, 15000); });
+  const { tipo, id } = sel;
+  mapa.fitBounds(limites(tipo === "mun" ? sede() : geosDe(tipo, id)), { padding:70, maxZoom:17.5, duration:0 });
+  await pronto;
+  const url = mapa.getCanvas().toDataURL("image/jpeg", .9);
+  antes === null ? el.removeAttribute("style") : el.setAttribute("style", antes);
+  mapa.setPixelRatio(devicePixelRatio); mapa.resize(); mapa.jumpTo(vista);
+  return url;
+}
+function relatorio(foto) {
+  const { tipo, id } = sel, o = tipo === "mun" ? D : D[{ bairro:"bairros", setor:"setores", rua:"ruas" }[tipo]][id], rua = tipo === "rua" && D.porTrecho;
+  const v = valoresDe(tipo, o);
+  const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
+  const R = $("relatorio"); R.replaceChildren();
+  const cab = el("header"), logo = new Image(), tt = el("div");
+  logo.src = "nex-logo.png"; logo.alt = "NEX – Hub de Análises Estratégicas";
+  tt.append(el("h1", "", $("nome").textContent), el("p", "", `${$("onde").textContent} · Censo 2022, entorno dos domicílios`));
+  cab.append(logo, tt, el("div", "tipo", `Relatório de ${{ mun:"município", bairro:"bairro", setor:"setor censitário", rua:"rua" }[tipo]}\nGerado em ${new Date().toLocaleDateString("pt-BR")}`));
+  cab.lastChild.style.whiteSpace = "pre-line";
+
+  const fig = el("figure", "r-mapa"), img = new Image(), leg = el("div", "leg");
+  img.src = foto; img.alt = "Mapa da seleção";
+  leg.append(el("strong", "", `Mapa: ${ITENS[item][0]} (setores ${$("ver-setores").checked ? "em % de moradores" : "desligados"}; ruas por trecho)`));
+  $("legenda").querySelectorAll("div").forEach(d => { const s = el("span"); s.append(d.querySelector("i").cloneNode(), d.textContent); leg.append(s); });
+  fig.append(img, leg);
+
+  const lado = el("div", "r-lado");
+  lado.append(el("p", "", [$("resumo").textContent, $("aviso").textContent].filter(Boolean).join(" ")));
+  // rua: conta trechos e soma os moradores de cada trecho; demais: moradores das tabelas do IBGE
+  const pesRua = k => { const t = [0, 0]; for (const i of o.faces) { const f = D.faces[i], e = estado(f.cod, k); if (e) t[e === 2 ? 0 : 1] += f.pess; } return t; };
+  const media = tipo !== "mun" && !rua;
+  for (const [tema, ks] of TEMAS) {
+    const c = el("section", "r-tema"); c.append(el("h3", "", tema));
+    for (const k of ks) {
+      const p = v ? taxa(v, k) : null, n = v ? [v[1+2*k], v[2+2*k]] : null, pr = rua ? pesRua(k) : null;
+      const qtd = j => !n ? "número omitido" : rua ? `${num(n[j])} ${n[j] === 1 ? "trecho" : "trechos"} · ${num(pr[j])} moradores` : `${num(n[j])} ${n[j] === 1 ? "pessoa" : "pessoas"}`;
+      const it = el("div", "r-it"), f = el("div", "f"), t = el("div", "t"), barra = el("span", "barra" + (p === null ? " nd" : ""));
+      f.append(ITENS[k][0] + " ", el("b", "", pct(p)), el("small", "", qtd(0)));
+      t.append(ITENS[k][3] + " ", el("b", "", pct(p === null ? null : 100 - p)), el("small", "", qtd(1)));
+      const i = el("i"); i.style.width = (p ?? 0) + "%"; barra.append(i);
+      if (media) { const m = el("b"); m.style.left = taxa(D.total, k) + "%"; barra.append(m); }
+      barra.style.gridColumn = "1/-1";
+      it.append(f, t, barra); c.append(it);
+    }
+    lado.append(c);
+  }
+  const notas = el("div", "r-notas");
+  [`Porcentagens sobre quem tem resposta sim ou não; "não se aplica" e sem informação ficam fora.` + (media ? ` O traço preto na barra marca a média de ${D.nome}.` : ""),
+   rua ? "Rua: porcentagem dos trechos (faces de quadra) da rua; moradores somados trecho a trecho." : "",
+   ...[...$("rodape").querySelectorAll("p")].map(x => x.textContent)].filter(Boolean).forEach(x => notas.append(el("p", "", x)));
+  lado.append(notas);
+  const corpo = el("div", "r-corpo"); corpo.append(fig, lado);
+  R.append(cab, corpo);
+  return Promise.all([img, logo].map(x => x.decode().catch(() => {})));
+}
+$("imprimir").onclick = async () => {
   if (!D) return;
-  const R = $("relatorio"), clone = id => { const x = $(id).cloneNode(true); x.removeAttribute("id"); return x; };
-  const hoje = new Date().toLocaleDateString("pt-BR");
-  R.innerHTML = `<header><img src="nex-logo.png" alt="NEX"><div><h1></h1><p></p></div></header>`;
-  R.querySelector("h1").textContent = $("nome").textContent;
-  R.querySelector("header p").textContent = `${$("onde").textContent} · Censo 2022, entorno dos domicílios · gerado em ${hoje}`;
-  const img = new Image(); img.className = "mapa-img"; img.alt = "Mapa da seleção"; img.src = mapa.getCanvas().toDataURL("image/png");
-  const leg = document.createElement("div"); leg.className = "leg";
-  $("legenda").querySelectorAll("div").forEach(d => { const s = document.createElement("span"); s.append(d.querySelector("i").cloneNode(), d.textContent); leg.append(s); });
-  const temas = clone("itens"); temas.querySelectorAll("button").forEach(b => b.removeAttribute("data-k"));
-  const res = document.createElement("p"); res.textContent = [$("resumo").textContent, $("aviso").textContent, $("dica").textContent.replace(" Toque num item para pintar o mapa.", "")].filter(Boolean).join(" ");
-  const t = document.createElement("h2"); t.textContent = $("t-itens").textContent; t.style.margin = "12px 0 0";
-  const notas = clone("rodape"); notas.className = "notas";
-  R.replaceChildren(R.firstChild, res, img, leg, t, temas, notas);
-  img.decode().catch(() => {}).finally(() => print());
+  const b = $("imprimir"), txt = b.textContent;
+  b.disabled = true; b.textContent = "Preparando…";
+  try { await relatorio(await fotoMapa()); print(); }
+  finally { b.disabled = false; b.textContent = txt; }
 };
 $("q").onkeydown = e => { if (e.key === "Enter") $("achados").querySelector("button")?.click(); if (e.key === "Escape") $("achados").replaceChildren(); };
 </script>
