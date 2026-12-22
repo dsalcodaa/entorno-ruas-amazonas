@@ -53,9 +53,11 @@
   .clique { top:10px; left:10px; padding:7px 12px; margin:0; border:0; display:flex; gap:12px; align-items:center; }
   .clique label { display:flex; gap:5px; align-items:center; cursor:pointer; }
   .legenda { left:10px; bottom:26px; padding:9px 12px; max-width:260px; }
-  .legenda div { display:flex; align-items:center; gap:8px; }
+  #legenda div { display:flex; align-items:center; gap:8px; }
   .legenda i { width:20px; height:12px; flex:none; }
-  .legenda strong { display:block; margin-bottom:4px; font-weight:600; }
+  .legenda strong { display:block; margin:6px 0 4px; font-weight:600; }
+  .legenda .ver { display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer; padding-bottom:4px; border-bottom:1px solid var(--linha); }
+  .legenda .ver input { margin:0; accent-color:var(--placa); }
   .maplibregl-popup-content { font:400 14px/1.35 Barlow, sans-serif; padding:7px 10px; }
   @media (max-width:800px) {
     body { height:auto; display:flex; flex-direction:column-reverse; justify-content:flex-end; }
@@ -95,22 +97,24 @@
     <label><input type="radio" name="modo" value="setor" checked> setor</label>
     <label><input type="radio" name="modo" value="rua"> rua</label>
   </fieldset>
-  <div class="legenda" id="legenda"></div>
+  <div class="legenda"><label class="ver"><input type="checkbox" id="ver-setores" checked> Cores por setor</label><div id="legenda"></div></div>
 </main>
 <script>
-// Ordem igual à do gerador (scripts/04_gerar_plataforma.py). "ruins" = códigos do trecho que contam como falta.
+// Ordem igual à do gerador (scripts/04_gerar_plataforma.py). [1] = códigos do trecho que contam como falta, [2] = em ordem, [3] = nome do trecho em ordem.
 const ITENS = [
-  ["sem calçada", "2", "1"],
-  ["com obstáculo na calçada", "1", "2"],
-  ["sem rampa para cadeirante", "2", "1"],
-  ["sem árvore", "1", "234"],
-  ["sem poste de luz", "2", "1"],
-  ["sem pavimento", "2", "1"],
-  ["sem bueiro", "2", "1"],
-  ["sem ponto de ônibus", "2", "1"],
-  ["sem sinalização para bicicleta", "2", "1"],
-  ["onde não passa ônibus nem caminhão", "234", "1"],
+  ["sem calçada", "2", "1", "com calçada"],
+  ["com obstáculo na calçada", "1", "2", "calçada livre"],
+  ["sem rampa para cadeirante", "2", "1", "com rampa"],
+  ["sem árvore", "1", "234", "com árvore"],
+  ["sem poste de luz", "2", "1", "com poste de luz"],
+  ["sem pavimento", "2", "1", "com pavimento"],
+  ["sem bueiro", "2", "1", "com bueiro"],
+  ["sem ponto de ônibus", "2", "1", "com ponto de ônibus"],
+  ["sem sinalização para bicicleta", "2", "1", "com sinalização para bicicleta"],
+  ["onde não passa ônibus nem caminhão", "234", "1", "onde passa ônibus ou caminhão"],
 ];
+// Ruas usam roxo e verde-azulado, cores que não existem na rampa laranja dos setores
+const FALTA = "#7b2d8e", TEM = "#0f8f80", SEM = "#a3abb4";
 const RAMPA = ["#fde3d0", "#f9b98f", "#f0874f", "#c2410c", "#7c2608"], CINZA = "#b3bbc5";
 const $ = id => document.getElementById(id);
 const num = n => n.toLocaleString("pt-BR");
@@ -203,20 +207,35 @@ function pintar() {
   const c = faixas(), cores = c.length ? c.concat(0).map((_, i) => RAMPA[Math.round(i*4/c.length)]) : [RAMPA[0]];
   const p = ["get", "p"+item];
   mapa.setPaintProperty("setores", "fill-color", ["case", ["<", p, 0], CINZA, c.length ? ["step", p, cores[0], ...c.flatMap((x, i) => [x, cores[i+1]])] : cores[0]]);
-  if (D.porTrecho) mapa.setPaintProperty("faces", "line-color", ["match", ["get", "e"+item], 2, "#c2410c", 1, "#257de0", "#7d8793"]);
+  if (D.porTrecho) {
+    const e = ["get", "e"+item], fino = (x, y) => ["case", ["==", e, 0], x, y];   // sem dado: cinza e fino (daltônico confunde cinza e verde)
+    mapa.setPaintProperty("faces", "line-color", ["match", e, 2, FALTA, 1, TEM, SEM]);
+    mapa.setPaintProperty("faces", "line-width", ["interpolate", ["linear"], ["zoom"], 13, fino(.3, .7), 17, fino(1.2, 3.5)]);
+  }
   const L = $("legenda"); L.replaceChildren();
-  const add = (cor, txt) => { const d = document.createElement("div"), i = document.createElement("i"); i.style.background = cor; d.append(i, txt); L.append(d); };
-  const t = document.createElement("strong"); t.textContent = `Moradores em trecho ${ITENS[item][0]}, por setor`; L.append(t);
-  if (!c.length) add(cores[0], "todos os setores em nível parecido");
-  else cores.forEach((k, i) => add(k, i === 0 ? `menos de ${c[0]}%` : i === c.length ? `${c[i-1]}% ou mais` : `${c[i-1]}% a ${c[i]}%`));
-  add(CINZA, "número omitido ou não se aplica");
-  if (D.porTrecho) { add("#c2410c", `trecho ${ITENS[item][0]}`); add("#257de0", "trecho em ordem"); add("#7d8793", "trecho fora do levantamento ou não se aplica"); }
+  const add = (cor, txt, alto) => { const d = document.createElement("div"), i = document.createElement("i"); i.style.background = cor; if (alto) i.style.height = alto; d.append(i, txt); L.append(d); };
+  const titulo = txt => { const t = document.createElement("strong"); t.textContent = txt; L.append(t); };
+  const ver = $("ver-setores").checked;
+  // fill-opacity 0 (não visibility) para o clique em setor continuar funcionando com a camada desligada
+  mapa.setPaintProperty("setores", "fill-opacity", ver ? ["interpolate", ["linear"], ["zoom"], 12, .78, 16, .42] : 0);
+  mapa.setLayoutProperty("setores-l", "visibility", ver ? "visible" : "none");
+  if (ver) {
+    titulo(`Moradores em trecho ${ITENS[item][0]}, por setor`);
+    if (!c.length) add(cores[0], "todos os setores em nível parecido");
+    else cores.forEach((k, i) => add(k, i === 0 ? `menos de ${c[0]}%` : i === c.length ? `${c[i-1]}% ou mais` : `${c[i-1]}% a ${c[i]}%`));
+    add(CINZA, "número omitido ou não se aplica");
+  }
+  if (D.porTrecho) {
+    titulo("Trechos de rua (aproxime o mapa)");
+    add(FALTA, `trecho ${ITENS[item][0]}`, "4px"); add(TEM, `trecho ${ITENS[item][3]}`, "4px"); add(SEM, "sem dado do IBGE", "2px");
+  }
 }
 function limites(geos) {
   const b = new maplibregl.LngLatBounds();
   const anda = c => typeof c[0] === "number" ? b.extend(c) : c.forEach(anda);
   geos.forEach(anda); return b;
 }
+$("ver-setores").onchange = () => D && pintar();
 mapa.on("load", async () => {
   for (const s of ["setores", "bairros", "faces", "sel"]) mapa.addSource(s, { type:"geojson", data:vazia });
   mapa.addLayer({ id:"setores", type:"fill", source:"setores", paint:{ "fill-color":CINZA, "fill-opacity":["interpolate", ["linear"], ["zoom"], 12, .78, 16, .42] } });
