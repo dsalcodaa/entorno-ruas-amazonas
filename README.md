@@ -4,10 +4,10 @@ Mapa dos 10 itens que o IBGE observou nas ruas no Censo 2022: calçada, obstácu
 
 **Abrir:** https://dsalcodaa.github.io/entorno-ruas-amazonas/
 
-## Situação dos dados (17/12/2026)
+## Situação dos dados (22/12/2026)
 
 - Município, bairro e setor: valores do IBGE.
-- Rua: por enquanto, a soma dos setores por onde ela passa. O IBGE publicou o dado por trecho em 16/12/2026, mas o servidor não respondeu no dia 17. A página já está preparada para recebê-lo.
+- Rua: conta os trechos (faces de quadra) da rua, com o dado de cada trecho baixado do serviço WFS do IBGE (129.167 trechos no Amazonas). Cerca de 3% dos trechos de Manaus, e até 38% em alguns municípios do interior, ficam fora do levantamento do IBGE e aparecem em cinza.
 - Trechos com o mesmo nome a mais de 200 m entre si contam como ruas diferentes. Uma avenida com falhas no traçado do IBGE pode aparecer dividida.
 
 ## Arquivos

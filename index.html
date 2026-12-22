@@ -210,7 +210,7 @@ function pintar() {
   if (!c.length) add(cores[0], "todos os setores em nível parecido");
   else cores.forEach((k, i) => add(k, i === 0 ? `menos de ${c[0]}%` : i === c.length ? `${c[i-1]}% ou mais` : `${c[i-1]}% a ${c[i]}%`));
   add(CINZA, "número omitido ou não se aplica");
-  if (D.porTrecho) { add("#c2410c", `trecho ${ITENS[item][0]}`); add("#257de0", "trecho em ordem"); }
+  if (D.porTrecho) { add("#c2410c", `trecho ${ITENS[item][0]}`); add("#257de0", "trecho em ordem"); add("#7d8793", "trecho fora do levantamento ou não se aplica"); }
 }
 function limites(geos) {
   const b = new maplibregl.LngLatBounds();
@@ -299,7 +299,7 @@ function mostrar() {
     : tipo === "setor" ? (v ? `${num(v[0])} moradores.` : "") + (o.fcu ? ` Favela ou comunidade urbana: ${o.fcu}.` : "")
     : `${conta(o.faces.length, "trecho", "trechos")} em ${conta(o.setores.size, "setor", "setores")}.` + (trecho ? ` ${num(v[0])} moradores.` : "");
   $("aviso").textContent = tipo === "setor" && !v ? "O IBGE omitiu os números deste setor porque há poucos domicílios e as pessoas poderiam ser identificadas."
-    : tipo === "rua" && !trecho ? "Estes números são dos setores por onde a rua passa, não só dela. O IBGE já publicou o dado de cada trecho, mas o servidor dele não respondeu em 17/12/2026; o dado entra aqui assim que for baixado." : "";
+    : tipo === "rua" && !trecho ? "Estes números são dos setores por onde a rua passa, não só dela. Nenhum trecho desta rua entrou no levantamento do IBGE." : "";
   $("t-itens").textContent = trecho ? "Trechos desta rua…" : "Moradores que vivem em trecho de rua…";
   $("dica").textContent = (tipo === "mun" || trecho ? "" : `O traço preto marca a média de ${D.nome}. `) + "Toque num item para pintar o mapa.";
 
